@@ -1,3 +1,5 @@
+// lib/api.ts
+
 import axios from "axios";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
@@ -46,7 +48,6 @@ api.interceptors.response.use(
         isRefreshing = false;
 
         refreshSubscribers.forEach((callback) => callback());
-
         refreshSubscribers = [];
 
         return api(originalRequest);
@@ -968,12 +969,13 @@ export const authApi = {
     return response.data;
   },
 
+  // ✅ MODIFICATION : URL changée vers /utilisateurs/profile
   updateProfile: async (data: {
     prenom?: string;
     nom?: string;
     telephone?: string;
   }) => {
-    const response = await api.put("/auth/profil", data);
+    const response = await api.put("/utilisateurs/profile", data);
 
     return response.data;
   },

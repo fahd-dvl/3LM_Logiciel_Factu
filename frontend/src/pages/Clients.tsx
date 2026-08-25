@@ -625,6 +625,7 @@ function ClientForm({
                 onChange={(e) =>
                   setFormData({ ...formData, email: e.target.value })
                 }
+                required
               />
             </div>
 
@@ -638,6 +639,7 @@ function ClientForm({
                 onChange={(e) =>
                   setFormData({ ...formData, telephone: e.target.value })
                 }
+                required
               />
             </div>
 
@@ -664,6 +666,7 @@ function ClientForm({
                 onChange={(e) =>
                   setFormData({ ...formData, adresse_legale: e.target.value })
                 }
+                required
               />
             </div>
 
@@ -690,6 +693,7 @@ function ClientForm({
                 onChange={(e) =>
                   setFormData({ ...formData, ville: e.target.value })
                 }
+                required
               />
             </div>
 
@@ -763,6 +767,7 @@ function ClientForm({
                     matricule_fiscal: e.target.value,
                   })
                 }
+                required
               />
             </div>
 

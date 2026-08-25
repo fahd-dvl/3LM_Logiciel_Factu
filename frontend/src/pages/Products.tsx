@@ -40,7 +40,6 @@ import {
 // HELPERS - Calculs robustes
 // ============================================
 
-// Extraire un nombre de manière robuste
 const getPriceAsNumber = (price: any): number => {
   if (typeof price === "number") {
     return isNaN(price) ? 0 : price;
@@ -55,14 +54,12 @@ const getPriceAsNumber = (price: any): number => {
   return 0;
 };
 
-// Calculer le total des prix
 const calculateTotal = (products: Product[]): number => {
   return products.reduce((sum, product) => {
     return sum + getPriceAsNumber(product.prix_unitaire_ht);
   }, 0);
 };
 
-// Calculer la moyenne des prix
 const calculateAverage = (products: Product[]): number => {
   if (products.length === 0) return 0;
 
@@ -209,6 +206,8 @@ export default function Products() {
   };
 
   const handleSave = async (productData: Omit<Product, "id">) => {
+    console.log("📤 Product data reçu:", JSON.stringify(productData, null, 2));
+
     try {
       if (editingProduct) {
         const updated = await productsApi.update(
@@ -227,11 +226,13 @@ export default function Products() {
 
       setShowForm(false);
       setEditingProduct(null);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to save product:", error);
+      console.error("Response data:", error.response?.data);
 
       setLoadError(
-        "Échec de l'enregistrement du produit. Vérifiez les champs et réessayez.",
+        error.response?.data?.message ||
+          "Échec de l'enregistrement du produit. Vérifiez les champs et réessayez.",
       );
     }
   };
@@ -262,8 +263,6 @@ export default function Products() {
             <Plus className="h-4 w-4 mr-2" />
             Nouveau produit
           </Button>
-
-          {/* ❌ EXPORT CSV SUPPRIMÉ */}
 
           <Button
             variant="outline"
@@ -559,7 +558,7 @@ export default function Products() {
 }
 
 // ============================================
-// PRODUCT FORM
+// PRODUCT FORM - VERSION CORRIGEE
 // ============================================
 
 function ProductForm({
@@ -577,21 +576,33 @@ function ProductForm({
 }) {
   const [selectedCategorie, setSelectedCategorie] = useState<
     number | undefined
-  >((product as any)?.categorie_id || undefined);
+  >(product?.categorie_id ?? undefined);
 
+  // ✅ Initialiser formData avec UNIQUEMENT les champs que le DTO accepte
+  // Ne pas inclure `id`, `taux_tva` (l'objet relation), ou tout autre champ
   const [formData, setFormData] = useState<Omit<Product, "id">>(
-    product || {
-      nom: "",
-      description: "",
-      prix_unitaire_ht: 0,
-      unite: "pièce",
-      taux_tva_id: 20,
-      type: "PRODUIT",
-      actif: true,
-    },
+    product
+      ? {
+          nom: product.nom,
+          description: product.description || "",
+          prix_unitaire_ht: product.prix_unitaire_ht,
+          unite: product.unite,
+          taux_tva_id: product.taux_tva_id,
+          type: product.type,
+          actif: product.actif,
+          categorie_id: product.categorie_id,
+        }
+      : {
+          nom: "",
+          description: "",
+          prix_unitaire_ht: 0,
+          unite: "pièce",
+          taux_tva_id: 20,
+          type: "PRODUIT",
+          actif: true,
+        },
   );
 
-  // État spécifique pour conserver exactement la saisie du prix
   const [prixInput, setPrixInput] = useState(
     product ? getPriceAsNumber(product.prix_unitaire_ht).toFixed(2) : "",
   );
@@ -609,17 +620,11 @@ function ProductForm({
     }));
   };
 
-  // ============================================
-  // VALIDATION DU PRIX
-  // ============================================
-
   const validatePrix = (value: string): boolean => {
-    // Format strict : chiffres + point + exactement 2 chiffres
     const validFormat = /^\d+\.\d{2}$/;
 
     if (!validFormat.test(value)) {
       setPrixError("Le prix doit respecter le format 0.00 (exemple : 125.50).");
-
       return false;
     }
 
@@ -627,7 +632,6 @@ function ProductForm({
 
     if (isNaN(numberValue) || numberValue < 0) {
       setPrixError("Le prix doit être un nombre positif.");
-
       return false;
     }
 
@@ -638,12 +642,10 @@ function ProductForm({
   const handlePrixChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
 
-    // Autorise uniquement les chiffres et un seul point
     if (!/^\d*\.?\d*$/.test(value)) {
       return;
     }
 
-    // Maximum 2 chiffres après le point
     if (value.includes(".")) {
       const decimals = value.split(".")[1];
 
@@ -653,11 +655,8 @@ function ProductForm({
     }
 
     setPrixInput(value);
-
-    // Effacer le message pendant la saisie
     setPrixError("");
 
-    // Ne convertir en nombre que si la saisie est complète
     if (/^\d+\.\d{2}$/.test(value)) {
       const numberValue = Number(value);
 
@@ -680,18 +679,30 @@ function ProductForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Vérification stricte avant l'envoi
     if (!validatePrix(prixInput)) {
       return;
     }
 
     const prix = Number(prixInput);
 
-    onSave({
-      ...formData,
+    // ✅ Construire le payload EXACT que le DTO attend
+    // Pas de champs supplémentaires, pas de nested objects
+    const payload = {
+      nom: formData.nom.trim(),
+      description: formData.description?.trim() || undefined,
       prix_unitaire_ht: prix,
-      categorie_id: selectedCategorie,
-    });
+      unite: formData.unite.trim(),
+      type: formData.type,
+      taux_tva_id: Number(formData.taux_tva_id),
+      actif: formData.actif,
+      categorie_id: selectedCategorie ? Number(selectedCategorie) : undefined,
+    };
+
+    console.log(
+      "📤 Payload envoyé au backend:",
+      JSON.stringify(payload, null, 2),
+    );
+    onSave(payload);
   };
 
   return (
@@ -738,9 +749,7 @@ function ProductForm({
               />
             </div>
 
-            {/* ============================================
-                PRIX HT
-            ============================================ */}
+            {/* Prix */}
             <div className="space-y-2">
               <Label htmlFor="prix">Prix HT (€) *</Label>
 
@@ -758,13 +767,11 @@ function ProductForm({
                 required
               />
 
-              {/* Message permanent expliquant le format */}
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 Format obligatoire : <strong>0.00</strong> — Exemple :{" "}
                 <strong>125.50</strong>
               </p>
 
-              {/* Message d'erreur */}
               {prixError && <p className="text-xs text-red-500">{prixError}</p>}
             </div>
 

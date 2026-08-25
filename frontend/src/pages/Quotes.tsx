@@ -552,43 +552,7 @@ export default function Quotes() {
         </div>
       </div>
 
-      {/* INFO EXPIRATION */}
-
-      <div
-        className="
-        flex items-start gap-3
-        p-4
-        bg-blue-50
-        dark:bg-blue-900/20
-        border
-        border-blue-200
-        dark:border-blue-800
-        rounded-lg
-      "
-      >
-        <RefreshCw
-          className="
-          h-5 w-5
-          text-blue-600
-          dark:text-blue-400
-          mt-0.5
-        "
-        />
-
-        <div>
-          <p className="font-medium text-blue-800 dark:text-blue-300">
-            Mise à jour automatique des devis
-          </p>
-
-          <p className="text-sm text-blue-700 dark:text-blue-400 mt-1">
-            Les devis dont la date de validité est dépassée sont automatiquement
-            marqués comme
-            <strong> expirés </strong>
-            par le backend. Cliquez sur Actualiser pour récupérer immédiatement
-            leur nouveau statut.
-          </p>
-        </div>
-      </div>
+      {/* ❌ SECTION "Mise à jour automatique des devis" SUPPRIMÉE */}
 
       {/* ERREUR */}
 
