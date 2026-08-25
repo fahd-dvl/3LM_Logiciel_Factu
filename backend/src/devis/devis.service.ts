@@ -99,15 +99,19 @@ export class DevisService {
           create: lignesCalculees,
         },
       },
-      include: { devis_ligne: true },
+      include: { devis_ligne: true, client: true },
     });
   }
 
+  // ✅ AJOUTER include: { client: true }
   async findAll(entrepriseId: number, statut?: StatutDevis) {
     return this.prisma.devis.findMany({
       where: {
         entreprise_id: entrepriseId,
         ...(statut ? { statut } : {}),
+      },
+      include: {
+        client: true, // ✅ Inclure le client
       },
       orderBy: { date_creation: 'desc' },
     });
@@ -174,7 +178,7 @@ export class DevisService {
             create: lignesCalculees,
           },
         },
-        include: { devis_ligne: true },
+        include: { devis_ligne: true, client: true },
       });
     }
 
@@ -187,7 +191,7 @@ export class DevisService {
         }),
         devise, // ✅ Devise de l'entreprise
       },
-      include: { devis_ligne: true },
+      include: { devis_ligne: true, client: true },
     });
   }
 

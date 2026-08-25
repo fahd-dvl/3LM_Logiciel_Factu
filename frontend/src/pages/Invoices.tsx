@@ -531,25 +531,7 @@ export default function Invoices() {
         </div>
       </div>
 
-      {/* INFO STATUTS */}
-      <div
-        className="
-          flex items-start gap-3 p-4
-          bg-blue-50 dark:bg-blue-900/20
-          border border-blue-200 dark:border-blue-800 rounded-lg
-        "
-      >
-        <RefreshCw className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5" />
-        <div>
-          <p className="font-medium text-blue-800 dark:text-blue-300">
-            Gestion du cycle de vie des factures
-          </p>
-          <p className="text-sm text-blue-700 dark:text-blue-400 mt-1">
-            Les factures suivent un cycle de statut contrôlé par le backend. Les
-            transitions invalides sont automatiquement refusées.
-          </p>
-        </div>
-      </div>
+      {/* ❌ SECTION "Gestion du cycle de vie des factures" SUPPRIMÉE */}
 
       {/* ERREUR */}
       {error && (
