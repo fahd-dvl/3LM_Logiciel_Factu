@@ -61,14 +61,7 @@ export class FactureController {
     return this.factureService.findAll(entrepriseId, statut);
   }
 
-  @Get(':id')
-  findOne(
-    @Param('id', ParseIntPipe) id: number,
-    @CurrentEntreprise() entrepriseId: number,
-  ) {
-    return this.factureService.findOne(entrepriseId, id);
-  }
-
+  // ✅ MOVED THIS BEFORE @Get(':id')
   @Get(':id/pdf')
   async telechargerPdf(
     @Param('id', ParseIntPipe) id: number,
@@ -83,6 +76,15 @@ export class FactureController {
       'Content-Disposition': `inline; filename="${facture.numero}.pdf"`,
     });
     res.send(pdfBuffer);
+  }
+
+  // ⚠️ Generic routes come LAST
+  @Get(':id')
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentEntreprise() entrepriseId: number,
+  ) {
+    return this.factureService.findOne(entrepriseId, id);
   }
 
   @Put(':id')

@@ -20,7 +20,6 @@ import {
   MapPin,
   Filter,
   X,
-  FileDown,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -127,36 +126,6 @@ export default function Clients() {
     );
   };
 
-  const exportToCSV = () => {
-    const headers = [
-      "Nom",
-      "Entreprise",
-      "Email",
-      "Téléphone",
-      "Adresse",
-      "Ville",
-    ];
-    const csvContent = [
-      headers.join(","),
-      ...filteredClients.map((client) =>
-        [
-          client.nom,
-          client.raison_sociale || "",
-          client.email || "",
-          client.telephone || "",
-          client.adresse || "",
-          client.ville || "",
-        ].join(","),
-      ),
-    ].join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `clients_${new Date().toISOString().split("T")[0]}.csv`;
-    link.click();
-  };
-
   const clearFilters = () => {
     setSearchTerm("");
     setCompanyFilter("all");
@@ -258,10 +227,7 @@ export default function Clients() {
             <Plus className="h-4 w-4 mr-2" />
             Nouveau client
           </Button>
-          <Button variant="outline" onClick={exportToCSV}>
-            <FileDown className="h-4 w-4 mr-2" />
-            Exporter CSV
-          </Button>
+          {/* ❌ EXPORT CSV SUPPRIMÉ */}
           <Button
             variant="outline"
             size="icon"
@@ -314,7 +280,7 @@ export default function Clients() {
           </CardContent>
         </Card>
 
-        {/* ✅ Résultats (anciennement "Nouveaux") */}
+        {/* Résultats */}
         <Card className="hover:shadow-lg transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-gray-900 dark:text-gray-100">
@@ -672,11 +638,7 @@ function ClientForm({
                 onChange={(e) =>
                   setFormData({ ...formData, telephone: e.target.value })
                 }
-                placeholder="+33612345678"
               />
-              <p className="text-xs text-gray-400">
-                Format international requis (ex: +33612345678)
-              </p>
             </div>
 
             {/* Adresse */}

@@ -1,39 +1,45 @@
+// dto/create-devis-ligne.dto.ts
 import {
-  IsIn,
   IsInt,
-  IsNumber,
   IsOptional,
   IsPositive,
   IsString,
   MaxLength,
-  Min,
 } from 'class-validator';
 
-export type TypeLigneDevis = 'PRODUIT' | 'SERVICE';
-
+/**
+ * Ligne de devis - Version finale
+ *
+ * Le prix unitaire HT et le taux de TVA ne sont PLUS envoyés par le frontend.
+ * Ils sont résolus côté serveur à partir du produit référencé (produit_id).
+ * Cela empêche toute falsification de prix depuis l'API/frontend.
+ */
 export class CreateDevisLigneDto {
-  @IsOptional()
+  /**
+   * ID du produit/service catalogué
+   *
+   * ⚠️ OBLIGATOIRE : chaque ligne de devis doit référencer un produit existant
+   * dans le catalogue de l'entreprise.
+   */
   @IsInt()
-  produit_id?: number;
+  produit_id: number;
 
+  /**
+   * Description personnalisée (optionnelle)
+   *
+   * Si fournie, elle remplace le nom du produit sur le devis.
+   * Utile pour préciser une référence ou un libellé spécifique.
+   */
+  @IsOptional()
   @IsString()
   @MaxLength(2000)
-  description: string;
+  description?: string;
 
+  /**
+   * Quantité commandée
+   *
+   * Doit être strictement positive (> 0).
+   */
   @IsPositive()
   quantite: number;
-
-  @IsPositive()
-  @IsNumber({ maxDecimalPlaces: 4 })
-  prix_unitaire_ht: number;
-
-  @Min(0)
-  taux_tva: number;
-
-  // Un devis n'accepte que PRODUIT ou SERVICE : pas de REMISE côté devis
-  // (la REMISE reste réservée aux factures via CalculService, partagé
-  // avec FactureService).
-  @IsOptional()
-  @IsIn(['PRODUIT', 'SERVICE'])
-  type_ligne?: TypeLigneDevis;
 }

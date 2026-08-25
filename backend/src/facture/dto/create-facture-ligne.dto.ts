@@ -1,49 +1,66 @@
+// dto/create-facture-ligne.dto.ts
+
 import {
+  IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsPositive,
   IsString,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
-import { TypeLigne } from 'generated/prisma/enums';
-import { IsEnum } from 'class-validator';
-import { IsNumber } from 'class-validator';
+
+export type TypeLigneFacture = 'PRODUIT' | 'SERVICE' | 'REMISE';
 
 export class CreateFactureLigneDto {
+  /**
+   * PRODUIT / SERVICE :
+   * ligne provenant du catalogue.
+   *
+   * REMISE :
+   * ligne libre saisie manuellement.
+   */
   @IsOptional()
+  @IsIn(['PRODUIT', 'SERVICE', 'REMISE'])
+  type_ligne?: TypeLigneFacture;
+
+  /**
+   * Obligatoire pour PRODUIT / SERVICE.
+   */
+  @ValidateIf((o) => o.type_ligne !== 'REMISE')
   @IsInt()
   produit_id?: number;
 
-  @IsEnum(TypeLigne)
-  type_ligne: TypeLigne;
-
+  /**
+   * Description personnalisée.
+   */
+  @IsOptional()
   @IsString()
   @MaxLength(255)
-  description: string;
+  description?: string;
 
+  /**
+   * Quantité.
+   */
+  @IsOptional()
   @IsPositive()
-  quantite: number;
+  quantite?: number;
 
+  /**
+   * Obligatoire pour REMISE.
+   *
+   * Le frontend envoie une valeur négative.
+   */
+  @ValidateIf((o) => o.type_ligne === 'REMISE')
   @IsNumber({ maxDecimalPlaces: 4 })
-  prix_unitaire_ht: number;
+  prix_unitaire_ht?: number;
 
+  /**
+   * TVA de la remise.
+   */
+  @IsOptional()
   @Min(0)
-  taux_tva: number;
-
-  constructor(
-    produit_id: number,
-    type_ligne: TypeLigne,
-    description: string,
-    quantite: number,
-    prix_unitaire_ht: number,
-    taux_tva: number,
-  ) {
-    this.produit_id = produit_id;
-    this.type_ligne = this.type_ligne;
-    this.description = description;
-    this.quantite = quantite;
-    this.prix_unitaire_ht = prix_unitaire_ht;
-    this.taux_tva = taux_tva;
-  }
+  taux_tva?: number;
 }

@@ -19,7 +19,6 @@ import {
   Package,
   Filter,
   X,
-  FileDown,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -185,33 +184,6 @@ export default function Products() {
     );
   };
 
-  const exportToCSV = () => {
-    const headers = ["Nom", "Description", "Prix HT", "Unité", "TVA"];
-
-    const csvContent = [
-      headers.join(","),
-      ...filteredProducts.map((product) =>
-        [
-          product.nom,
-          product.description || "",
-          getPriceAsNumber(product.prix_unitaire_ht).toFixed(2),
-          product.unite,
-          product.taux_tva_id,
-        ].join(","),
-      ),
-    ].join("\n");
-
-    const blob = new Blob([csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `produits_${new Date().toISOString().split("T")[0]}.csv`;
-
-    link.click();
-  };
-
   const clearFilters = () => {
     setSearchTerm("");
     setUnitFilter("all");
@@ -291,10 +263,7 @@ export default function Products() {
             Nouveau produit
           </Button>
 
-          <Button variant="outline" onClick={exportToCSV}>
-            <FileDown className="h-4 w-4 mr-2" />
-            Exporter CSV
-          </Button>
+          {/* ❌ EXPORT CSV SUPPRIMÉ */}
 
           <Button
             variant="outline"
