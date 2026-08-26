@@ -14,6 +14,8 @@ import {
   X,
   Users,
   Package,
+  Truck,
+  Wallet, // ✅ AJOUTER POUR DÉPENSES
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useState } from "react";
@@ -73,6 +75,18 @@ export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
       description: "Catalogue",
     },
     {
+      path: "/fournisseurs",
+      icon: Truck,
+      label: "Fournisseurs",
+      description: "Gestion des fournisseurs",
+    },
+    {
+      path: "/depenses", // ✅ AJOUTER DÉPENSES
+      icon: Wallet,
+      label: "Dépenses",
+      description: "Gestion des dépenses",
+    },
+    {
       path: "/chat",
       icon: MessageSquare,
       label: "Chat",
@@ -80,8 +94,6 @@ export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
     },
   ];
 
-  // Paramètres supprimé.
-  // Modifier entreprise et Modifier profil conservés.
   const bottomMenuItems = [
     {
       path: `/edit-entreprise/${user?.entreprise_id || 1}`,

@@ -17,6 +17,8 @@ import InvoiceForm from "./pages/InvoiceForm";
 import Quotes from "./pages/Quotes";
 import QuoteForm from "./pages/QuoteForm";
 import Chat from "./pages/Chat"; // ✅ AJOUTER L'IMPORT
+import Fournisseurs from "./pages/Fournisseurs"; // Import de la page Fournisseurs
+import Depenses from "./pages/Depenses";
 
 function App() {
   return (
@@ -69,6 +71,12 @@ function App() {
 
               {/* ✅ ROUTE CHAT - AJOUTÉE */}
               <Route path="chat" element={<Chat />} />
+
+              {/*ROUTE FOURNISSEUR */}
+              <Route path="fournisseurs" element={<Fournisseurs />} />
+
+              {/* ROUTE DEPENSES */}
+              <Route path="depenses" element={<Depenses />} />
             </Route>
 
             {/* REDIRECTS */}
