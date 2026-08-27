@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { Send, Bot, User, Loader2 } from 'lucide-react'
+import { Send, Bot, User, Loader2, Paperclip } from 'lucide-react'
 import { chatApi } from '../lib/api'
 
 interface Message {
@@ -10,6 +10,11 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
   timestamp: Date
+}
+
+interface PendingConfirmation {
+  question: string
+  details: Record<string, any>
 }
 
 export default function Chat() {
@@ -23,7 +28,10 @@ export default function Chat() {
   ])
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
+  const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -31,11 +39,11 @@ export default function Chat() {
 
   useEffect(() => {
     scrollToBottom()
-  }, [messages])
+  }, [messages, pendingConfirmation])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!input.trim() || isLoading) return
+    if (!input.trim() || isLoading || pendingConfirmation) return
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -44,19 +52,27 @@ export default function Chat() {
       timestamp: new Date(),
     }
 
-    setMessages([...messages, userMessage])
+    setMessages(prev => [...prev, userMessage])
     setInput('')
     setIsLoading(true)
 
     try {
       const data = await chatApi.sendMessage(input)
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: data.response || 'Je n\'ai pas pu traiter votre demande.',
-        timestamp: new Date(),
+
+      if (data.status === 'confirmation_required') {
+        setPendingConfirmation({
+          question: data.question || 'Confirmer cette action ?',
+          details: data.details || {},
+        })
+      } else {
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: data.response || 'Je n\'ai pas pu traiter votre demande.',
+          timestamp: new Date(),
+        }
+        setMessages(prev => [...prev, assistantMessage])
       }
-      setMessages(prev => [...prev, assistantMessage])
     } catch (error) {
       // Fallback to mock response if API fails
       setTimeout(() => {
@@ -70,6 +86,88 @@ export default function Chat() {
       }, 1000)
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleConfirmation = async (confirmed: boolean) => {
+    if (!pendingConfirmation) return
+    setPendingConfirmation(null)
+    setIsLoading(true)
+
+    try {
+      const data = await chatApi.confirmAction(confirmed)
+      const assistantMessage: Message = {
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: data.response || (confirmed ? 'Action confirmée.' : 'Action annulée.'),
+        timestamp: new Date(),
+      }
+      setMessages(prev => [...prev, assistantMessage])
+    } catch (error) {
+      const errorMessage: Message = {
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: 'Une erreur est survenue lors du traitement de la confirmation.',
+        timestamp: new Date(),
+      }
+      setMessages(prev => [...prev, errorMessage])
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleAttachClick = () => {
+    if (isLoading || isUploading || pendingConfirmation) return
+    fileInputRef.current?.click()
+  }
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    // Réinitialise l'input tout de suite pour permettre de réimporter le
+    // même fichier une seconde fois si besoin (sinon onChange ne se
+    // redéclenche pas pour un fichier identique).
+    e.target.value = ''
+    if (!file) return
+
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      const errorMessage: Message = {
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: 'Seuls les fichiers .csv sont acceptés pour le rapprochement bancaire.',
+        timestamp: new Date(),
+      }
+      setMessages(prev => [...prev, errorMessage])
+      return
+    }
+
+    const fileMessage: Message = {
+      id: Date.now().toString(),
+      role: 'user',
+      content: `📎 ${file.name}`,
+      timestamp: new Date(),
+    }
+    setMessages(prev => [...prev, fileMessage])
+    setIsUploading(true)
+
+    try {
+      const data = await chatApi.uploadCsv(file)
+      const assistantMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: data.response || 'Fichier importé.',
+        timestamp: new Date(),
+      }
+      setMessages(prev => [...prev, assistantMessage])
+    } catch (error) {
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: "Erreur lors de l'import du fichier. Vérifie que le backend et l'assistant sont bien démarrés.",
+        timestamp: new Date(),
+      }
+      setMessages(prev => [...prev, errorMessage])
+    } finally {
+      setIsUploading(false)
     }
   }
 
@@ -124,27 +222,69 @@ export default function Chat() {
                 )}
               </div>
             ))}
-            {isLoading && (
+
+            {(isLoading || isUploading) && (
               <div className="flex gap-3 justify-start">
                 <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
                   <Loader2 className="h-4 w-4 text-blue-600 dark:text-blue-400 animate-spin" />
                 </div>
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-3">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">L'assistant réfléchit...</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    {isUploading ? 'Import du fichier...' : "L'assistant réfléchit..."}
+                  </p>
                 </div>
               </div>
             )}
+
+            {pendingConfirmation && (
+              <div className="flex gap-3 justify-start">
+                <div className="h-8 w-8 rounded-full bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center flex-shrink-0">
+                  <Bot className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
+                </div>
+                <div className="max-w-[70%] rounded-lg p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
+                  <p className="text-sm text-gray-900 dark:text-gray-100 mb-3 whitespace-pre-wrap">
+                    {pendingConfirmation.question}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => handleConfirmation(true)}>
+                      Confirmer
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => handleConfirmation(false)}>
+                      Annuler
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div ref={messagesEndRef} />
           </div>
           <form onSubmit={handleSubmit} className="flex gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={handleAttachClick}
+              disabled={isLoading || isUploading || !!pendingConfirmation}
+              title="Importer un relevé bancaire (.csv)"
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Tapez votre message..."
-              disabled={isLoading}
+              disabled={isLoading || isUploading || !!pendingConfirmation}
               className="bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100"
             />
-            <Button type="submit" disabled={isLoading || !input.trim()}>
+            <Button type="submit" disabled={isLoading || isUploading || !!pendingConfirmation || !input.trim()}>
               <Send className="h-4 w-4" />
             </Button>
           </form>

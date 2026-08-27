@@ -16,6 +16,7 @@ import Invoices from "./pages/Invoices";
 import InvoiceForm from "./pages/InvoiceForm";
 import Quotes from "./pages/Quotes"; // ✅ AJOUTER
 import QuoteForm from "./pages/QuoteForm"; // ✅ AJOUTER
+import Chat from "./pages/Chat";
 
 function App() {
   return (
@@ -55,6 +56,7 @@ function App() {
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="clients" element={<Clients />} />
               <Route path="products" element={<Products />} />
+              <Route path="chat" element={<Chat />} />
 
               {/* ✅ ROUTES FACTURES */}
               <Route path="invoices" element={<Invoices />} />

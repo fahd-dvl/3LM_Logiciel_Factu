@@ -8,10 +8,14 @@ import { Prisma, TypeClient } from 'generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class ClientService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async createClient(
     dto: CreateClientDto,
@@ -158,5 +162,136 @@ export class ClientService {
     }
 
     return this.prisma.client.delete({ where: { id } });
+  }
+
+  // ============================================
+  // RELANCE CHATBOT - Recherche + envoi d'email
+  // ============================================
+
+  private async resolveClientByNom(nom: string, entrepriseId: number) {
+    return this.prisma.client.findMany({
+      where: {
+        entreprise_id: entrepriseId,
+        OR: [
+          { nom: { contains: nom, mode: 'insensitive' } },
+          { prenom: { contains: nom, mode: 'insensitive' } },
+          { raison_sociale: { contains: nom, mode: 'insensitive' } },
+        ],
+      },
+    });
+  }
+
+  async relancerClientChatbot(nomRecherche: string, entrepriseId: number) {
+    if (!nomRecherche || !nomRecherche.trim()) {
+      return { status: 'erreur', message: 'Nom de client manquant.' };
+    }
+
+    const clients = await this.resolveClientByNom(nomRecherche.trim(), entrepriseId);
+
+    if (clients.length === 0) {
+      return {
+        status: 'client_introuvable',
+        message: `Aucun client trouvé correspondant à "${nomRecherche}".`,
+      };
+    }
+
+    if (clients.length > 1) {
+      return {
+        status: 'plusieurs_clients',
+        message: `Plusieurs clients correspondent à "${nomRecherche}", précise lequel.`,
+        clients: clients.map((c) => ({
+          id: c.id,
+          nom: c.raison_sociale || `${c.prenom ?? ''} ${c.nom}`.trim(),
+        })),
+      };
+    }
+
+    const client = clients[0];
+
+    if (!client.email || !client.email.trim()) {
+      return {
+        status: 'email_manquant',
+        message: `${client.raison_sociale || client.nom} n'a pas d'adresse email enregistrée.`,
+        client: { id: client.id, nom: client.raison_sociale || client.nom },
+      };
+    }
+
+    const facturesOuvertes = await this.prisma.facture.findMany({
+      where: {
+        client_id: client.id,
+        statut: { in: ['ENVOYEE', 'PARTIELLEMENT_PAYEE', 'EN_RETARD'] },
+      },
+      orderBy: { date_echeance: 'asc' },
+    });
+
+    const nomAffiche = client.raison_sociale || `${client.prenom ?? ''} ${client.nom}`.trim();
+
+    try {
+      await this.mailService.envoyerRelance(client.email, nomAffiche, facturesOuvertes);
+    } catch (error) {
+      return {
+        status: 'erreur',
+        message: `Échec de l'envoi de l'email à ${client.email} : ${error.message}`,
+      };
+    }
+
+    return {
+      status: 'succès',
+      message: `Relance envoyée à ${nomAffiche} (${client.email}).`,
+      factures_count: facturesOuvertes.length,
+    };
+  }
+
+  async updateEmailChatbotByName(
+    nomRecherche: string,
+    email: string,
+    entrepriseId: number,
+  ) {
+    if (!nomRecherche || !nomRecherche.trim()) {
+      return { status: 'erreur', message: 'Nom de client manquant.' };
+    }
+
+    if (!email || !email.trim()) {
+      return { status: 'erreur', message: 'Adresse email manquante.' };
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      return { status: 'erreur', message: `Adresse email invalide : "${email}".` };
+    }
+
+    const clients = await this.resolveClientByNom(nomRecherche.trim(), entrepriseId);
+
+    if (clients.length === 0) {
+      return {
+        status: 'client_introuvable',
+        message: `Aucun client trouvé correspondant à "${nomRecherche}".`,
+      };
+    }
+
+    if (clients.length > 1) {
+      return {
+        status: 'plusieurs_clients',
+        message: `Plusieurs clients correspondent à "${nomRecherche}", précise lequel.`,
+        clients: clients.map((c) => ({
+          id: c.id,
+          nom: c.raison_sociale || `${c.prenom ?? ''} ${c.nom}`.trim(),
+        })),
+      };
+    }
+
+    const client = clients[0];
+    const nomAffiche = client.raison_sociale || `${client.prenom ?? ''} ${client.nom}`.trim();
+
+    await this.prisma.client.update({
+      where: { id: client.id },
+      data: { email: email.trim() },
+    });
+
+    return {
+      status: 'succès',
+      message: `Email mis à jour pour ${nomAffiche} : ${email.trim()}.`,
+      client: { id: client.id, nom: nomAffiche, email: email.trim() },
+    };
   }
 }

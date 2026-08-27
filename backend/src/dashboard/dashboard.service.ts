@@ -147,4 +147,53 @@ export class DashboardService {
       date_emission: invoice.date_emission,
     }));
   }
+
+  async resumeFinancier(entrepriseId: number, dateDebut?: string, dateFin?: string) {
+    const debut = dateDebut ? new Date(dateDebut) : undefined;
+    const fin = dateFin ? new Date(dateFin) : undefined;
+    const filtrePeriode = <K extends string>(champ: K) =>
+      (debut || fin
+        ? { [champ]: { ...(debut && { gte: debut }), ...(fin && { lte: fin }) } }
+        : {}) as Record<K, { gte?: Date; lte?: Date }>;
+
+    const facturesPeriode = await this.prisma.facture.findMany({
+      where: { entreprise_id: entrepriseId, ...filtrePeriode('date_emission') },
+    });
+    const facturesEnRetard = facturesPeriode.filter((f) => f.statut === 'EN_RETARD');
+    const totalFactureTtc = facturesPeriode.reduce((s, f) => s + Number(f.total_ttc), 0);
+    const totalEnRetard = facturesEnRetard.reduce((s, f) => s + Number(f.total_ttc), 0);
+
+    const paiements = await this.prisma.paiement.findMany({
+      where: {
+        facture: { entreprise_id: entrepriseId },
+        ...filtrePeriode('date_paiement'),
+      },
+    });
+    const totalEncaisse = paiements.reduce((s, p) => s + Number(p.montant), 0);
+
+    const depensesPeriode = await this.prisma.depense.findMany({
+      where: { entreprise_id: entrepriseId, ...filtrePeriode('date_depense') },
+    });
+    const depensesEnRetard = depensesPeriode.filter((d) => d.statut === 'EN_RETARD');
+    const totalDepensesTtc = depensesPeriode.reduce((s, d) => s + Number(d.montant_ttc), 0);
+    const totalDepensesEnRetard = depensesEnRetard.reduce((s, d) => s + Number(d.montant_ttc), 0);
+
+    return {
+      periode: { date_debut: dateDebut ?? null, date_fin: dateFin ?? null },
+      factures: {
+        nombre: facturesPeriode.length,
+        total_ttc: totalFactureTtc,
+        total_encaisse: totalEncaisse,
+        nombre_en_retard: facturesEnRetard.length,
+        total_en_retard: totalEnRetard,
+      },
+      depenses: {
+        nombre: depensesPeriode.length,
+        total_ttc: totalDepensesTtc,
+        nombre_en_retard: depensesEnRetard.length,
+        total_en_retard: totalDepensesEnRetard,
+      },
+      solde_periode: totalEncaisse - totalDepensesTtc,
+    };
+  }  
 }

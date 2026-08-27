@@ -22,6 +22,7 @@ import { StatutFacture } from 'generated/prisma/enums';
 import { CurrentEntreprise } from '../auth/decorators/current-entreprise.decorator';
 import { EntrepriseActiveGuard } from '../auth/guards/entreprise-active.guard';
 import { PdfClientService } from 'src/pdf-client/pdf-client.service';
+import { CreateFactureChatbotDto } from './dto/create-facture-chatbot.dto';
 import type { Response } from 'express';
 
 @Controller('factures')
@@ -31,6 +32,14 @@ export class FactureController {
     private readonly factureService: FactureService,
     private readonly pdfClientService: PdfClientService,
   ) {}
+
+  @Post('chatbot')
+  creerViaChatbot(
+    @Body() dto: CreateFactureChatbotDto,
+    @CurrentEntreprise() entrepriseId: number,
+  ) {
+    return this.factureService.creerViaChatbot(entrepriseId, dto);
+  }
 
   @Post()
   create(

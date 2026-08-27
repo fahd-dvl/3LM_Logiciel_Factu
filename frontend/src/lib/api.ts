@@ -22,8 +22,7 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       !originalRequest._retry &&
-      !originalRequest.url?.includes("/auth/") &&
-      !originalRequest.url?.includes("/api/chat")
+      !originalRequest.url?.includes("/auth/")
     ) {
       if (isRefreshing) {
         return new Promise((resolve) => {
@@ -151,9 +150,6 @@ export interface Quote {
   total_tva: number;
   total_ttc: number;
   devise: string;
-  // Le backend (DevisService.findOne) inclut la relation Prisma sous le nom
-  // `devis_ligne`, pas `lines`. On garde ce nom pour matcher la vraie forme
-  // de la réponse API.
   devis_ligne?: QuoteLine[];
 }
 
@@ -195,10 +191,6 @@ export interface TauxTva {
   date_fin?: string | null;
 }
 
-// ============================================
-// PAYLOADS DEVIS (forme exacte attendue par CreateDevisDto / UpdateDevisDto)
-// ============================================
-
 export interface DevisLignePayload {
   description: string;
   quantite: number;
@@ -217,10 +209,6 @@ export interface CreateDevisPayload {
 }
 
 export type UpdateDevisPayload = Partial<CreateDevisPayload>;
-
-// ============================================
-// CLIENTS API
-// ============================================
 
 export const clientsApi = {
   getAll: async () => {
@@ -244,10 +232,6 @@ export const clientsApi = {
   },
 };
 
-// ============================================
-// PRODUCTS API
-// ============================================
-
 export const productsApi = {
   getAll: async () => {
     const response = await api.get<Product[]>("/produit-service");
@@ -269,10 +253,6 @@ export const productsApi = {
     await api.delete(`/produit-service/${id}`);
   },
 };
-
-// ============================================
-// INVOICES API
-// ============================================
 
 export const invoicesApi = {
   getAll: async () => {
@@ -301,10 +281,6 @@ export const invoicesApi = {
     return response.data;
   },
 };
-
-// ============================================
-// QUOTES API
-// ============================================
 
 export const quotesApi = {
   getAll: async () => {
@@ -339,10 +315,6 @@ export const quotesApi = {
   },
 };
 
-// ============================================
-// CHAT API
-// ============================================
-
 export const chatApi = {
   sendMessage: async (message: string) => {
     const response = await api.post<{ response: string }>("/api/chat", {
@@ -350,11 +322,24 @@ export const chatApi = {
     });
     return response.data;
   },
+  confirmAction: async (confirmed: boolean) => {
+    const response = await api.post<{ status: string; response: string }>(
+      '/api/chat/confirm',
+      { confirmed }
+    )
+    return response.data
+  },
+  uploadCsv: async (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await api.post<{ status: string; response: string }>(
+      '/api/chat/upload-csv',
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    )
+    return response.data
+  },  
 };
-
-// ============================================
-// DASHBOARD API
-// ============================================
 
 export const dashboardApi = {
   getStats: async () => {
@@ -371,20 +356,12 @@ export const dashboardApi = {
   },
 };
 
-// ============================================
-// VAT RULES API
-// ============================================
-
 export const vatApi = {
   getCountryRules: async (country: string) => {
     const response = await api.get(`/regles-pays/${country}`);
     return response.data;
   },
 };
-
-// ============================================
-// PAYS API
-// ============================================
 
 export const paysApi = {
   getAll: async () => {
@@ -396,10 +373,6 @@ export const paysApi = {
     return response.data;
   },
 };
-
-// ============================================
-// ENTREPRISE API
-// ============================================
 
 export const entreprisesApi = {
   create: async (data: {
@@ -445,10 +418,6 @@ export const entreprisesApi = {
   },
 };
 
-// ============================================
-// CATEGORIES API
-// ============================================
-
 export const categoriesApi = {
   getAll: async () => {
     const response = await api.get<Categorie[]>("/categories");
@@ -486,10 +455,6 @@ export const categoriesApi = {
   },
 };
 
-// ============================================
-// TAUX TVA API
-// ============================================
-
 export const tauxTvaApi = {
   getAll: async () => {
     const response = await api.get<TauxTva[]>("/taux-tva");
@@ -512,10 +477,6 @@ export const tauxTvaApi = {
     return response.data;
   },
 };
-
-// ============================================
-// AUTH API
-// ============================================
 
 export const authApi = {
   register: async (data: {

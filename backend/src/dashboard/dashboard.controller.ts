@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { DashboardService } from './dashboard.service';
 import { CurrentEntreprise } from '../auth/decorators/current-entreprise.decorator';
@@ -22,5 +22,14 @@ export class DashboardController {
   @Get('recent-invoices')
   async getRecentInvoices(@CurrentEntreprise() entrepriseId: number) {
     return this.dashboardService.getRecentInvoices(entrepriseId);
+  }
+
+  @Get('resume-financier')
+  async getResumeFinancier(
+    @CurrentEntreprise() entrepriseId: number,
+    @Query('date_debut') dateDebut?: string,
+    @Query('date_fin') dateFin?: string,
+  ) {
+    return this.dashboardService.resumeFinancier(entrepriseId, dateDebut, dateFin);
   }
 }

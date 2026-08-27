@@ -19,6 +19,8 @@ import { UpdateClientDto } from './dto/update-client.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CurrentEntreprise } from '../auth/decorators/current-entreprise.decorator';
 import { EntrepriseActiveGuard } from '../auth/guards/entreprise-active.guard';
+import { Public } from '../auth/decorators/public.decorator';
+import { ValidationPipe } from '@nestjs/common';
 
 @Controller('client')
 @UseGuards(AuthGuard('jwt'), EntrepriseActiveGuard)
@@ -116,5 +118,35 @@ export class ClientController {
     @CurrentEntreprise() entrepriseId: number,
   ) {
     return this.clientService.deleteClient(id, entrepriseId);
+  }
+
+  
+  // ============================================
+  // RELANCE CHATBOT - Appelé par l'agent Python
+  // ============================================
+  // @UseGuards explicite ici (même si le contrôleur a @Public() au
+  // niveau classe) : cette route est appelée par l'agent avec le token
+  // Bearer de l'utilisateur connecté, elle doit donc rester authentifiée
+  // même si le reste du contrôleur est temporairement ouvert pour tests.
+
+  @Post('relance-chatbot')
+  @UseGuards(AuthGuard('jwt'), EntrepriseActiveGuard)
+  @HttpCode(HttpStatus.OK)
+  async relanceChatbot(
+    @Body('client') client: string,
+    @CurrentEntreprise() entrepriseId: number,
+  ) {
+    return this.clientService.relancerClientChatbot(client, entrepriseId);
+  }
+
+  @Post('email-chatbot')
+  @UseGuards(AuthGuard('jwt'), EntrepriseActiveGuard)
+  @HttpCode(HttpStatus.OK)
+  async updateEmailChatbot(
+    @Body('client') client: string,
+    @Body('email') email: string,
+    @CurrentEntreprise() entrepriseId: number,
+  ) {
+    return this.clientService.updateEmailChatbotByName(client, email, entrepriseId);
   }
 }

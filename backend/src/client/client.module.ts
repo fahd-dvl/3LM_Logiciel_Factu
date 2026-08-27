@@ -4,9 +4,10 @@ import { ClientService } from './client.service';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { PrismaModule } from 'src/prisma/prisma.module';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, MailModule],
   controllers: [ClientController],
   providers: [ClientService, PrismaService],
   exports: [ClientService],

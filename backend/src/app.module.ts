@@ -19,7 +19,7 @@ import { DepenseModule } from './depense/depense.module';
 import { PaysModule } from './pays/pays.module';
 import { PdfModule } from './pdf-client/pdf-client.module';
 import { DashboardModule } from './dashboard/dashboard.module';
-import { ChatModule } from './chat/chat.module';
+import { ChatbotModule } from './chatbot/chatbot.module';
 
 import { CalculService } from './common/services/calcul.service';
 import { NumerotationService } from './common/services/numerotation.service';
@@ -50,7 +50,7 @@ import { CategorieModule } from './categorie/categorie.module';
     PaysModule,
     PdfModule,
     DashboardModule,
-    ChatModule,
+    ChatbotModule,
     UtilisateurModule,
     TauxTvaModule,
     CategorieModule,
