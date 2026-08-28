@@ -642,9 +642,7 @@ export class FactureService {
 
     const createFactureDto: CreateFactureDto = {
       client_id: client.id,
-      pays_id: entreprise.pays_id,
       date_echeance: dateEcheance.toISOString(),
-      devise: entreprise.pays.devise,
       lignes,
     };
 

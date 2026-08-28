@@ -30,8 +30,7 @@ import { TauxTvaModule } from './taux-tva/taux-tva.module';
 import { CategorieService } from './categorie/categorie.service';
 import { CategorieController } from './categorie/categorie.controller';
 import { CategorieModule } from './categorie/categorie.module';
-import { ScheduleModule } from '@nestjs/schedule/dist/schedule.module';
-
+import { ScheduleModule } from '@nestjs/schedule';
 @Module({
   imports: [
     ConfigModule.forRoot({
