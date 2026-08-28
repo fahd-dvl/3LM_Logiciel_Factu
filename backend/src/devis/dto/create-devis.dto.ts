@@ -1,3 +1,4 @@
+// dto/create-devis.dto.ts
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -21,9 +22,10 @@ export class CreateDevisDto {
   @IsDateString()
   date_validite: string;
 
-  @IsString()
-  @MaxLength(10)
-  devise: string;
+  // ❌ SUPPRIMÉ - La devise est déterminée par le backend
+  // @IsString()
+  // @MaxLength(10)
+  // devise: string;
 
   @IsArray()
   @ArrayMinSize(1)

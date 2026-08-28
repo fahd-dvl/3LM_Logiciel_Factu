@@ -1,3 +1,5 @@
+// pages/QuoteForm.tsx
+
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -9,62 +11,71 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { Plus, Trash2, Save, ArrowLeft } from "lucide-react";
+import { Plus, Trash2, Save, ArrowLeft, AlertCircle } from "lucide-react";
 import { formatCurrency } from "../lib/utils";
 import {
   quotesApi,
   clientsApi,
+  productsApi,
   paysApi,
   Client,
+  Product,
   DevisLignePayload,
 } from "../lib/api";
 
-// Un devis n'accepte que PRODUIT ou SERVICE (REMISE réservée aux factures)
-type TypeLigneDevis = "PRODUIT" | "SERVICE";
-
-// Local interface for form lines
 interface FormQuoteLine {
   id: string;
-  description: string;
+  produitId: number | null;
+  descriptionOverride: string;
   quantity: number;
-  unitPrice: number;
-  tva: number;
-  typeLigne: TypeLigneDevis;
 }
 
 const nouvelleLigneVide = (): FormQuoteLine => ({
-  id: crypto.randomUUID(),
-  description: "",
+  id: crypto.randomUUID
+    ? crypto.randomUUID()
+    : Date.now().toString() + Math.random().toString(36),
+  produitId: null,
+  descriptionOverride: "",
   quantity: 1,
-  unitPrice: 0,
-  tva: 20,
-  typeLigne: "PRODUIT",
 });
 
-// Arrondi "ligne par ligne" pour matcher le comportement du CalculService backend
 const arrondir2 = (n: number) => Math.round(n * 100) / 100;
+
+const versNombre = (val: unknown): number => {
+  if (typeof val === "number") {
+    return isNaN(val) ? 0 : val;
+  }
+
+  if (typeof val === "string") {
+    const n = parseFloat(val.replace(",", "."));
+    return isNaN(n) ? 0 : n;
+  }
+
+  return 0;
+};
 
 export default function QuoteForm() {
   const navigate = useNavigate();
   const { id } = useParams();
+
   const isEditing = !!id;
 
   const [formData, setFormData] = useState({
     client: "",
-    date: new Date().toISOString().split("T")[0],
     validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
       .toISOString()
       .split("T")[0],
-    notes: "",
   });
 
   const [lines, setLines] = useState<FormQuoteLine[]>([nouvelleLigneVide()]);
 
   const [clients, setClients] = useState<Client[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
 
-  // Pays/devise dérivés du client sélectionné, jamais figés en dur
+  // ✅ Seul le paysId est nécessaire pour le backend
   const [paysId, setPaysId] = useState<number | null>(null);
-  const [devise, setDevise] = useState<string>("");
+  // ❌ SUPPRIMÉ - setDevise n'est plus nécessaire
+  // const [devise, setDevise] = useState<string>("");
 
   const [loading, setLoading] = useState(isEditing);
   const [submitting, setSubmitting] = useState(false);
@@ -72,13 +83,17 @@ export default function QuoteForm() {
 
   useEffect(() => {
     const init = async () => {
-      await loadClients();
+      await Promise.all([loadClients(), loadProducts()]);
+
       if (isEditing && id) {
         await loadQuote(id);
       }
+
       setLoading(false);
     };
+
     init();
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEditing]);
 
@@ -92,35 +107,38 @@ export default function QuoteForm() {
     }
   };
 
+  const loadProducts = async () => {
+    try {
+      const data = await productsApi.getAll();
+      setProducts(data);
+    } catch (err) {
+      console.error("Failed to load products:", err);
+      setError("Impossible de charger le catalogue de produits/services.");
+    }
+  };
+
   const loadQuote = async (quoteId: string) => {
     try {
       const quote = await quotesApi.getById(parseInt(quoteId));
 
       setFormData({
         client: quote.client_id.toString(),
-        date: quote.date_creation
-          ? quote.date_creation.split("T")[0]
-          : new Date().toISOString().split("T")[0],
         validUntil: quote.date_validite.split("T")[0],
-        notes: "",
       });
 
       setPaysId(quote.pays_id);
-      setDevise(quote.devise);
+      // ❌ SUPPRIMÉ
+      // setDevise(quote.devise);
 
       const lignesExistantes = quote.devis_ligne ?? [];
+
       if (lignesExistantes.length > 0) {
         setLines(
           lignesExistantes.map((l) => ({
             id: l.id.toString(),
-            description: l.description,
+            produitId: l.produit_id ?? null,
+            descriptionOverride: l.produit_id ? "" : l.description,
             quantity: Number(l.quantite),
-            unitPrice: Number(l.prix_unitaire_ht),
-            tva: Number(l.taux_tva),
-            // Sécurité : si une ligne REMISE existait déjà en base (données
-            // historiques), on la ramène à PRODUIT plutôt que de planter -
-            // l'utilisateur pourra corriger la ligne manuellement.
-            typeLigne: l.type_ligne === "SERVICE" ? "SERVICE" : "PRODUIT",
           })),
         );
       }
@@ -130,25 +148,32 @@ export default function QuoteForm() {
     }
   };
 
-  // Quand le client change, on récupère son pays et la devise associée
   const handleClientChange = async (clientId: string) => {
-    setFormData({ ...formData, client: clientId });
+    setFormData({
+      ...formData,
+      client: clientId,
+    });
 
     const client = clients.find((c) => c.id.toString() === clientId);
+
     if (!client) {
       setPaysId(null);
-      setDevise("");
+      // ❌ SUPPRIMÉ
+      // setDevise("");
       return;
     }
 
     setPaysId(client.pays_id);
-    try {
-      const pays = await paysApi.getById(client.pays_id);
-      setDevise(pays.devise);
-    } catch (err) {
-      console.error("Failed to load pays for client:", err);
-      setDevise("");
-    }
+
+    // ❌ SUPPRIMÉ - On ne récupère plus la devise
+    // try {
+    //   const pays = await paysApi.getById(client.pays_id);
+    //   setDevise(pays.devise);
+    // } catch (err) {
+    //   console.error("Failed to load pays for client:", err);
+    //   setDevise("");
+    //   setError("Impossible de déterminer la devise pour ce client.");
+    // }
   };
 
   const addLine = () => {
@@ -156,80 +181,134 @@ export default function QuoteForm() {
   };
 
   const removeLine = (id: string) => {
+    if (lines.length === 1) {
+      setError("Vous devez avoir au moins une ligne.");
+      return;
+    }
+
     setLines(lines.filter((line) => line.id !== id));
   };
 
   const updateLine = (
     id: string,
     field: keyof FormQuoteLine,
-    value: string | number,
+    value: string | number | null,
   ) => {
     setLines(
       lines.map((line) =>
-        line.id === id ? { ...line, [field]: value } : line,
+        line.id === id
+          ? {
+              ...line,
+              [field]: value,
+            }
+          : line,
       ),
     );
   };
 
-  const calculateSubtotal = () => {
-    return lines.reduce(
-      (sum, line) => sum + arrondir2(line.quantity * line.unitPrice),
-      0,
-    );
+  const getProduit = (produitId: number | null): Product | undefined => {
+    return produitId ? products.find((p) => p.id === produitId) : undefined;
   };
 
-  const calculateTVA = () => {
-    return lines.reduce((sum, line) => {
-      const ht = arrondir2(line.quantity * line.unitPrice);
-      return sum + arrondir2((ht * line.tva) / 100);
-    }, 0);
+  const calculerLigne = (line: FormQuoteLine) => {
+    const produit = getProduit(line.produitId);
+
+    const prixUnitaire = produit ? versNombre(produit.prix_unitaire_ht) : 0;
+
+    const taux = produit?.taux_tva ? versNombre(produit.taux_tva.taux) : 0;
+
+    const ht = arrondir2(line.quantity * prixUnitaire);
+
+    const tva = arrondir2((ht * taux) / 100);
+
+    return {
+      produit,
+      prixUnitaire,
+      taux,
+      ht,
+      tva,
+      ttc: ht + tva,
+    };
   };
 
-  const calculateTotal = () => {
-    return calculateSubtotal() + calculateTVA();
+  const ligneInvalide = (line: FormQuoteLine): string | null => {
+    if (!line.produitId) {
+      return "Sélectionnez un produit ou service pour cette ligne.";
+    }
+
+    const product = getProduit(line.produitId);
+
+    if (product && !product.actif) {
+      return "Ce produit est inactif. Veuillez en sélectionner un autre.";
+    }
+
+    if (line.quantity <= 0) {
+      return "La quantité doit être supérieure à 0.";
+    }
+
+    return null;
   };
+
+  const calculateSubtotal = () =>
+    lines.reduce((sum, line) => sum + calculerLigne(line).ht, 0);
+
+  const calculateTVA = () =>
+    lines.reduce((sum, line) => sum + calculerLigne(line).tva, 0);
+
+  const calculateTotal = () => calculateSubtotal() + calculateTVA();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     setError(null);
 
     if (!formData.client) {
       setError("Veuillez sélectionner un client.");
       return;
     }
+
     if (paysId === null) {
       setError("Impossible de déterminer le pays du client sélectionné.");
       return;
     }
-    if (!devise) {
-      setError("Impossible de déterminer la devise à utiliser pour ce client.");
-      return;
+
+    // ❌ SUPPRIMÉ - La devise est gérée par le backend
+    // if (!devise) {
+    //   setError("Impossible de déterminer la devise à utiliser pour ce client.");
+    //   return;
+    // }
+
+    const invalidLines: string[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const messageErreur = ligneInvalide(lines[i]);
+
+      if (messageErreur) {
+        invalidLines.push(`Ligne ${i + 1}: ${messageErreur}`);
+      }
     }
-    if (lines.some((line) => line.unitPrice < 0)) {
-      setError("Le prix unitaire doit être positif ou nul sur un devis.");
-      return;
-    }
-    if (lines.some((line) => !line.description.trim())) {
-      setError("Chaque ligne doit avoir une description.");
+
+    if (invalidLines.length > 0) {
+      setError(`Erreurs de validation:\n${invalidLines.join("\n")}`);
       return;
     }
 
     const lignes: DevisLignePayload[] = lines.map((line) => ({
-      description: line.description,
+      produit_id: line.produitId as number,
+      description: line.descriptionOverride.trim() || undefined,
       quantite: line.quantity,
-      prix_unitaire_ht: line.unitPrice,
-      taux_tva: line.tva,
-      type_ligne: line.typeLigne,
     }));
 
     setSubmitting(true);
+
     try {
       if (isEditing && id) {
         await quotesApi.update(parseInt(id), {
           client_id: parseInt(formData.client),
           pays_id: paysId,
           date_validite: formData.validUntil,
-          devise,
+          // ❌ SUPPRIMÉ
+          // devise,
           lignes,
         });
       } else {
@@ -237,10 +316,12 @@ export default function QuoteForm() {
           client_id: parseInt(formData.client),
           pays_id: paysId,
           date_validite: formData.validUntil,
-          devise,
+          // ❌ SUPPRIMÉ
+          // devise,
           lignes,
         });
       }
+
       navigate("/quotes");
     } catch (err) {
       console.error("Failed to save quote:", err);
@@ -265,10 +346,12 @@ export default function QuoteForm() {
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
+
           <div>
             <h1 className="text-3xl font-bold text-gray-900">
               {isEditing ? "Modifier le devis" : "Nouveau devis"}
             </h1>
+
             <p className="text-gray-500 mt-1">
               {isEditing
                 ? "Modifiez les détails du devis"
@@ -276,15 +359,14 @@ export default function QuoteForm() {
             </p>
           </div>
         </div>
-        <Button onClick={handleSubmit} disabled={submitting}>
-          <Save className="h-4 w-4 mr-2" />
-          Enregistrer
-        </Button>
       </div>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 whitespace-pre-line">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
         </div>
       )}
 
@@ -295,10 +377,12 @@ export default function QuoteForm() {
               <CardHeader>
                 <CardTitle>Informations générales</CardTitle>
               </CardHeader>
+
               <CardContent>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="client">Client</Label>
+
                     <select
                       id="client"
                       value={formData.client}
@@ -307,6 +391,7 @@ export default function QuoteForm() {
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="">Sélectionner un client</option>
+
                       {clients.map((client) => (
                         <option key={client.id} value={client.id}>
                           {client.nom}{" "}
@@ -317,46 +402,29 @@ export default function QuoteForm() {
                         </option>
                       ))}
                     </select>
-                    {formData.client && devise && (
+
+                    {/* ❌ SUPPRIMÉ - L'affichage de la devise */}
+                    {/* {formData.client && devise && (
                       <p className="text-xs text-gray-500">
                         Devise appliquée : {devise}
                       </p>
-                    )}
+                    )} */}
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="date">Date du devis</Label>
-                    <Input
-                      id="date"
-                      type="date"
-                      value={formData.date}
-                      onChange={(e) =>
-                        setFormData({ ...formData, date: e.target.value })
-                      }
-                      required
-                      disabled
-                    />
-                  </div>
-                  <div className="space-y-2">
+
+                  <div className="space-y-2 md:col-span-2">
                     <Label htmlFor="validUntil">Valide jusqu'au</Label>
+
                     <Input
                       id="validUntil"
                       type="date"
                       value={formData.validUntil}
                       onChange={(e) =>
-                        setFormData({ ...formData, validUntil: e.target.value })
+                        setFormData({
+                          ...formData,
+                          validUntil: e.target.value,
+                        })
                       }
                       required
-                    />
-                  </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="notes">Notes</Label>
-                    <Input
-                      id="notes"
-                      value={formData.notes}
-                      onChange={(e) =>
-                        setFormData({ ...formData, notes: e.target.value })
-                      }
-                      placeholder="Notes ou conditions particulières..."
                     />
                   </div>
                 </div>
@@ -367,118 +435,139 @@ export default function QuoteForm() {
               <CardHeader>
                 <CardTitle>Lignes du devis</CardTitle>
               </CardHeader>
+
               <CardContent>
                 <div className="space-y-4">
-                  {lines.map((line) => (
-                    <div
-                      key={line.id}
-                      className="border rounded-lg p-4 space-y-4"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="grid gap-4 flex-1 md:grid-cols-5">
-                          <div className="space-y-2 md:col-span-2">
-                            <Label>Description</Label>
-                            <Input
-                              value={line.description}
-                              onChange={(e) =>
-                                updateLine(
-                                  line.id,
-                                  "description",
-                                  e.target.value,
-                                )
-                              }
-                              placeholder="Description du produit/service"
-                              required
-                            />
+                  {lines.map((line) => {
+                    const { produit, prixUnitaire, taux, ttc } =
+                      calculerLigne(line);
+
+                    const messageErreurLigne = ligneInvalide(line);
+
+                    return (
+                      <div
+                        key={line.id}
+                        className="border rounded-lg p-4 space-y-4"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="grid gap-4 flex-1 md:grid-cols-4">
+                            <div className="space-y-2 md:col-span-2">
+                              <Label>Produit / Service</Label>
+
+                              <select
+                                value={line.produitId ?? ""}
+                                onChange={(e) =>
+                                  updateLine(
+                                    line.id,
+                                    "produitId",
+                                    e.target.value
+                                      ? parseInt(e.target.value)
+                                      : null,
+                                  )
+                                }
+                                required
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              >
+                                <option value="">
+                                  Sélectionner un produit/service
+                                </option>
+
+                                {products
+                                  .filter(
+                                    (p) => p.actif || p.id === line.produitId,
+                                  )
+                                  .map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.nom}
+                                      {!p.actif && " (inactif)"}
+                                    </option>
+                                  ))}
+                              </select>
+                            </div>
+
+                            <div className="space-y-2">
+                              <Label>Quantité</Label>
+
+                              <Input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={line.quantity}
+                                onChange={(e) =>
+                                  updateLine(
+                                    line.id,
+                                    "quantity",
+                                    parseFloat(e.target.value) || 1,
+                                  )
+                                }
+                                required
+                              />
+                            </div>
+
+                            <div className="space-y-2">
+                              <Label>Libellé personnalisé (optionnel)</Label>
+
+                              <Input
+                                value={line.descriptionOverride}
+                                onChange={(e) =>
+                                  updateLine(
+                                    line.id,
+                                    "descriptionOverride",
+                                    e.target.value,
+                                  )
+                                }
+                                placeholder={
+                                  produit?.nom ??
+                                  "Nom du produit utilisé par défaut"
+                                }
+                              />
+                            </div>
                           </div>
-                          <div className="space-y-2">
-                            <Label>Type</Label>
-                            <select
-                              value={line.typeLigne}
-                              onChange={(e) =>
-                                updateLine(line.id, "typeLigne", e.target.value)
-                              }
-                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            >
-                              <option value="PRODUIT">Produit</option>
-                              <option value="SERVICE">Service</option>
-                            </select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Quantité</Label>
-                            <Input
-                              type="number"
-                              min="1"
-                              value={line.quantity}
-                              onChange={(e) =>
-                                updateLine(
-                                  line.id,
-                                  "quantity",
-                                  parseFloat(e.target.value) || 1,
-                                )
-                              }
-                              required
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Prix unitaire HT</Label>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              value={line.unitPrice}
-                              onChange={(e) =>
-                                updateLine(
-                                  line.id,
-                                  "unitPrice",
-                                  parseFloat(e.target.value) || 0,
-                                )
-                              }
-                              required
-                            />
-                          </div>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => removeLine(line.id)}
+                            disabled={lines.length === 1}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-600" />
+                          </Button>
                         </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          onClick={() => removeLine(line.id)}
-                          disabled={lines.length === 1}
-                          className="ml-2"
-                        >
-                          <Trash2 className="h-4 w-4 text-red-600" />
-                        </Button>
-                      </div>
-                      <div className="space-y-2 max-w-[160px]">
-                        <Label>TVA (%)</Label>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="0"
-                          value={line.tva}
-                          onChange={(e) =>
-                            updateLine(
-                              line.id,
-                              "tva",
-                              parseFloat(e.target.value) || 0,
-                            )
-                          }
-                          required
-                        />
-                      </div>
-                      <div className="text-right text-sm text-gray-600">
-                        Total ligne:{" "}
-                        {formatCurrency(
-                          arrondir2(line.quantity * line.unitPrice) +
-                            arrondir2(
-                              (arrondir2(line.quantity * line.unitPrice) *
-                                line.tva) /
-                                100,
-                            ),
+
+                        {messageErreurLigne && (
+                          <p className="text-xs text-red-600">
+                            {messageErreurLigne}
+                          </p>
                         )}
+
+                        {produit && (
+                          <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-500 bg-gray-50 rounded-md px-3 py-2">
+                            <span>
+                              Prix unitaire HT :{" "}
+                              <strong className="text-gray-700">
+                                {formatCurrency(prixUnitaire)}
+                              </strong>
+                            </span>
+
+                            <span>
+                              TVA :{" "}
+                              <strong className="text-gray-700">{taux}%</strong>
+                            </span>
+
+                            <span className="text-gray-400">
+                              (prix géré depuis la fiche produit)
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="text-right text-sm text-gray-600">
+                          Total ligne : {formatCurrency(ttc)}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
+
                   <Button
                     type="button"
                     variant="outline"
@@ -498,21 +587,27 @@ export default function QuoteForm() {
               <CardHeader>
                 <CardTitle>Récapitulatif</CardTitle>
               </CardHeader>
+
               <CardContent className="space-y-4">
                 <div className="flex justify-between">
                   <span className="text-gray-600">Sous-total HT</span>
+
                   <span className="font-medium">
                     {formatCurrency(calculateSubtotal())}
                   </span>
                 </div>
+
                 <div className="flex justify-between">
                   <span className="text-gray-600">TVA</span>
+
                   <span className="font-medium">
                     {formatCurrency(calculateTVA())}
                   </span>
                 </div>
+
                 <div className="border-t pt-4 flex justify-between">
                   <span className="font-semibold text-lg">Total TTC</span>
+
                   <span className="font-bold text-2xl text-blue-600">
                     {formatCurrency(calculateTotal())}
                   </span>
@@ -524,16 +619,20 @@ export default function QuoteForm() {
               <CardHeader>
                 <CardTitle>Actions</CardTitle>
               </CardHeader>
+
               <CardContent className="space-y-2">
                 <Button type="submit" className="w-full" disabled={submitting}>
                   <Save className="h-4 w-4 mr-2" />
+
                   {submitting ? "Enregistrement..." : "Enregistrer le devis"}
                 </Button>
+
                 <Button
                   type="button"
                   variant="outline"
                   className="w-full"
                   onClick={() => navigate("/quotes")}
+                  disabled={submitting}
                 >
                   Annuler
                 </Button>

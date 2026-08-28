@@ -30,12 +30,14 @@ import { TauxTvaModule } from './taux-tva/taux-tva.module';
 import { CategorieService } from './categorie/categorie.service';
 import { CategorieController } from './categorie/categorie.controller';
 import { CategorieModule } from './categorie/categorie.module';
+import { ScheduleModule } from '@nestjs/schedule/dist/schedule.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     JwtModule,
     DevisModule,
@@ -56,6 +58,12 @@ import { CategorieModule } from './categorie/categorie.module';
     CategorieModule,
   ],
   controllers: [AppController, TauxTvaController, CategorieController],
-  providers: [AppService, CalculService, NumerotationService, TauxTvaService, CategorieService],
+  providers: [
+    AppService,
+    CalculService,
+    NumerotationService,
+    TauxTvaService,
+    CategorieService,
+  ],
 })
 export class AppModule {}

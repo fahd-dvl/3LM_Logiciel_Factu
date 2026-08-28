@@ -17,7 +17,7 @@ GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
 
 # Modèle Groq utilisé (voir llm_client.py pour le détail du choix).
-MODELE_LLM = os.environ.get("MODELE_LLM", "openai/gpt-oss-20b")
+MODELE_LLM = os.environ.get("MODELE_LLM", "qwen/qwen3.6-27b")
 
 # Température : contrôle la créativité du modèle. Basse (0.2-0.3) pour un
 # agent métier fiable, qui ne doit pas "improviser".

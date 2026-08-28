@@ -5,6 +5,7 @@ import { CalculService } from 'src/common/services/calcul.service';
 import { NumerotationService } from 'src/common/services/numerotation.service';
 import { PdfModule } from 'src/pdf-client/pdf-client.module';
 import { PdfClientService } from 'src/pdf-client/pdf-client.service';
+import { DevisScheduler } from './devis.scheduler';
 
 @Module({
   controllers: [DevisController],
@@ -13,6 +14,7 @@ import { PdfClientService } from 'src/pdf-client/pdf-client.service';
     CalculService,
     NumerotationService,
     PdfClientService,
+    DevisScheduler,
   ],
   exports: [DevisService],
 })

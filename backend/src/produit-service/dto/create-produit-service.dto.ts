@@ -51,24 +51,4 @@ export class CreateProduitServiceDto {
   @IsOptional()
   @IsBoolean()
   actif?: boolean;
-
-  constructor(
-    nom,
-    description,
-    prix_unitaire_ht,
-    unite,
-    type,
-    taux_tva_id,
-    categorie_id,
-    actif,
-  ) {
-    this.nom = nom;
-    this.description = description;
-    this.prix_unitaire_ht = prix_unitaire_ht;
-    this.unite = unite;
-    this.type = type;
-    this.taux_tva_id = taux_tva_id;
-    this.categorie_id = categorie_id;
-    this.actif = actif;
-  }
 }
