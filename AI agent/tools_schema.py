@@ -55,15 +55,21 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "suggerer_categorie_depense",
-            "description": "Suggère une catégorie pour une dépense, basée sur l'historique "
-                            "du fournisseur ou des mots-clés dans la description. Lecture "
-                            "seule : ne crée ni ne modifie aucune dépense.",
+            "description": (
+                "Suggère une catégorie pour une dépense, basée sur l'historique "
+                "du fournisseur ou des mots-clés dans la description. Résout le "
+                "fournisseur par nom côté backend (même pattern que "
+                "relancer_client et mettre_a_jour_email_client) : transmets le "
+                "nom du fournisseur tel que fourni par l'utilisateur, la recherche "
+                "floue et la désambiguïsation sont gérées côté backend. "
+                "Lecture seule : ne crée ni ne modifie aucune dépense."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "fournisseur_id": {
-                        "type": "integer",
-                        "description": "ID du fournisseur concerné par la dépense",
+                    "fournisseur": {
+                        "type": "string",
+                        "description": "Nom du fournisseur (tel que donné par l'utilisateur)",
                     },
                     "description": {
                         "type": "string",
@@ -71,7 +77,7 @@ TOOLS = [
                                         "la suggestion si aucun historique n'existe",
                     },
                 },
-                "required": ["fournisseur_id"],
+                "required": ["fournisseur"],
             },
         },
     },

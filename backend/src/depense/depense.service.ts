@@ -225,24 +225,32 @@ export class DepenseService {
     }));
   }
 
+  /**
+   * Suggère une catégorie pour une dépense à partir du NOM du fournisseur
+   * (résolu côté backend via FournisseurService.resolveFournisseurByNom).
+   * Lecture seule.
+   */
   async suggererCategorie(
-    fournisseurId: number,
+    fournisseurNom: string,
     entrepriseId: number,
     description?: string,
   ) {
-    await this.fournisseurService.findOne(fournisseurId, entrepriseId);
+    const fournisseur = await this.fournisseurService.resolveFournisseurByNom(
+      fournisseurNom,
+      entrepriseId,
+    );
 
     // 1. Historique : dernière dépense de ce fournisseur avec une catégorie
     const derniereDepense = await this.prisma.depense.findFirst({
       where: {
-        fournisseur_id: fournisseurId,
+        fournisseur_id: fournisseur.id,
         entreprise_id: entrepriseId,
         categorie_id: { not: null },
       },
       orderBy: { date_creation: 'desc' },
       include: { categorie: true },
     });
- 
+
     if (derniereDepense?.categorie) {
       return {
         categorie_id: derniereDepense.categorie.id,
@@ -251,7 +259,7 @@ export class DepenseService {
         confiance: 'haute',
       };
     }
- 
+
     // 2. Fallback : mots-clés dans la description (règles simples, à étoffer)
     if (description) {
       const categorieParMotCle = await this.matchParMotsCles(
@@ -267,7 +275,7 @@ export class DepenseService {
         };
       }
     }
- 
+
     // 3. Aucune suggestion fiable
     return {
       categorie_id: null,
@@ -276,7 +284,7 @@ export class DepenseService {
       confiance: 'nulle',
     };
   }
- 
+
   /**
    * Cherche une catégorie de l'entreprise dont le nom apparaît (en partie)
    * dans la description de la dépense. Comparaison insensible à la casse
@@ -287,19 +295,19 @@ export class DepenseService {
     const categories = await this.prisma.categorie.findMany({
       where: { entreprise_id: entrepriseId },
     });
- 
+
     if (categories.length === 0) {
       return null;
     }
- 
+
     const normaliser = (texte: string) =>
       texte
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
- 
+
     const descriptionNormalisee = normaliser(description);
- 
+
     return (
       categories.find((categorie) =>
         descriptionNormalisee.includes(normaliser(categorie.nom)),

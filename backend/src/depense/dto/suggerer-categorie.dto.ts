@@ -1,9 +1,10 @@
 // dto/suggerer-categorie.dto.ts
-import { IsInt, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class SuggererCategorieDto {
-  @IsInt()
-  fournisseur_id: number;
+  @IsString()
+  @IsNotEmpty()
+  fournisseur: string;
 
   @IsOptional()
   @IsString()

@@ -74,6 +74,36 @@ export class FournisseurService {
     });
   }
 
+  /**
+   * Résout un fournisseur à partir de son nom (recherche insensible à la
+   * casse). Lève une NotFoundException si aucun résultat, une
+   * ConflictException (avec la liste des candidats) si plusieurs
+   * fournisseurs correspondent, afin que l'appelant puisse demander à
+   * l'utilisateur de préciser.
+   */
+  async resolveFournisseurByNom(nom: string, entrepriseId: number) {
+    const resultats = await this.prisma.fournisseur.findMany({
+      where: {
+        entreprise_id: entrepriseId,
+        nom: { contains: nom, mode: 'insensitive' },
+      },
+      orderBy: { nom: 'asc' },
+    });
+
+    if (resultats.length === 0) {
+      throw new NotFoundException(`Aucun fournisseur trouvé pour "${nom}"`);
+    }
+
+    if (resultats.length > 1) {
+      throw new ConflictException({
+        message: `Plusieurs fournisseurs correspondent à "${nom}"`,
+        candidats: resultats.map((f) => ({ id: f.id, nom: f.nom })),
+      });
+    }
+
+    return resultats[0];
+  }
+
   async update(id: number, dto: UpdateFournisseurDto, entrepriseId: number) {
     await this.findOne(id, entrepriseId);
 

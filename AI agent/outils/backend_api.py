@@ -72,9 +72,24 @@ def call_backend_api(
             time.sleep(backoff_seconds * attempt)
             continue
 
+        # Codes non explicitement gérés ci-dessus (dont 404 "introuvable" et
+        # 409 "ambigu", utilisés par ex. par suggerer_categorie_depense pour
+        # la résolution de fournisseur par nom). On conserve le corps JSON
+        # complet dans "data" (et pas seulement le message) pour que
+        # l'appelant puisse exploiter des champs additionnels comme
+        # "candidats" en cas de 409.
         detail = _extract_error_message(response)
+        try:
+            body = response.json() if response.content else None
+        except ValueError:
+            body = None
         logger.error("Code HTTP inattendu (%d) sur %s : %s", status, url, detail)
-        return {"success": False, "message": f"Erreur inattendue (HTTP {status}) : {detail}", "data": None, "status_code": status}
+        return {
+            "success": False,
+            "message": f"Erreur inattendue (HTTP {status}) : {detail}",
+            "data": body,
+            "status_code": status,
+        }
 
     logger.error("Échec après %d tentatives sur %s : %s", max_retries, url, last_error)
     return {"success": False, "message": f"Échec après {max_retries} tentatives : {last_error}", "data": None, "status_code": None}

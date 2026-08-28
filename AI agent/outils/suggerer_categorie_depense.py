@@ -8,35 +8,65 @@ défaut sur un rapprochement par mots-clés.
 Action LECTURE SEULE : ne crée ni ne modifie aucune dépense. C'est pour ça
 que cet outil n'apparaît pas dans OUTILS_A_CONFIRMER (voir tools_schema.py).
 
-Remarque : l'authentification (token JWT) et l'entreprise active sont
-gérées par le client HTTP partagé (outils/clients/auth_client.py), pas
-passées explicitement par le LLM — ce dernier ne fournit que
-fournisseur_id et description.
+Remarque : le fournisseur est résolu par nom côté backend (même pattern que
+mettre_a_jour_email_client et relancer_client) — le LLM ne fournit que le
+nom tel que donné par l'utilisateur, pas d'ID. L'authentification et
+l'entreprise active sont gérées par call_backend_api (outils/backend_api.py).
 """
 
-from outils.clients.auth_client import auth_client
-from error_handling import ToolExecutionError
+import logging
+
+from .backend_api import call_backend_api
+
+logger = logging.getLogger("outils.suggerer_categorie_depense")
 
 
-def suggerer_categorie_depense(fournisseur_id: int, description: str = "") -> dict:
-    try:
-        reponse = auth_client.post(
-            "/depenses/suggerer-categorie",
-            json={"fournisseur_id": fournisseur_id, "description": description},
-        )
-    except Exception as e:
-        raise ToolExecutionError(
-            f"Impossible de contacter le backend pour suggérer une catégorie : {e}",
-            nom_outil="suggerer_categorie_depense",
-            details={"fournisseur_id": fournisseur_id},
-        ) from e
+def suggerer_categorie_depense(fournisseur: str, description: str = "") -> dict:
+    logger.info(
+        "suggerer_categorie_depense appelé avec fournisseur=%s description=%s",
+        fournisseur,
+        description,
+    )
 
-    donnees = reponse.json() if hasattr(reponse, "json") else reponse
+    result = call_backend_api(
+        "POST",
+        "/depenses/suggerer-categorie",
+        json={"fournisseur": fournisseur, "description": description},
+    )
 
+    if not result["success"]:
+        # Cas "fournisseur introuvable" : NestJS répond 404
+        if result.get("status_code") == 404:
+            return {
+                "status": "introuvable",
+                "message": f"Aucun fournisseur trouvé pour \"{fournisseur}\".",
+                "données": None,
+            }
+
+        # Cas "plusieurs fournisseurs correspondent" : NestJS répond 409
+        # avec {"message": ..., "candidats": [{"id":..., "nom":...}, ...]}
+        if result.get("status_code") == 409:
+            body = result.get("data") or {}
+            return {
+                "status": "ambigu",
+                "message": body.get(
+                    "message",
+                    f"Plusieurs fournisseurs correspondent à \"{fournisseur}\".",
+                ),
+                "candidats": body.get("candidats", []),
+            }
+
+        return {
+            "status": "erreur",
+            "message": result["message"],
+            "données": None,
+        }
+
+    data = result["data"] or {}
     return {
-        "status": "succès" if donnees.get("categorie_id") else "aucune_suggestion",
-        "categorie_id": donnees.get("categorie_id"),
-        "categorie_nom": donnees.get("categorie_nom"),
-        "source": donnees.get("source"),
-        "confiance": donnees.get("confiance"),
+        "status": "succès" if data.get("categorie_id") else "aucune_suggestion",
+        "categorie_id": data.get("categorie_id"),
+        "categorie_nom": data.get("categorie_nom"),
+        "source": data.get("source"),
+        "confiance": data.get("confiance"),
     }

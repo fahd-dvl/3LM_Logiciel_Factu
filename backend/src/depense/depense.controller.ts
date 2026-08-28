@@ -108,7 +108,7 @@ export class DepenseController {
     @CurrentEntreprise() entrepriseId: number,
   ) {
     return this.depenseService.suggererCategorie(
-      dto.fournisseur_id,
+      dto.fournisseur,
       entrepriseId,
       dto.description,
     );
