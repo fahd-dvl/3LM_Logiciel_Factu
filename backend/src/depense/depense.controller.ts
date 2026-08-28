@@ -21,6 +21,7 @@ import { UpdateDepenseDto } from './dto/update-depense.dto';
 import { ChangeStatutDepenseDto } from './dto/change-statut-depense.dto';
 import { CurrentEntreprise } from '../auth/decorators/current-entreprise.decorator';
 import { EntrepriseActiveGuard } from '../auth/guards/entreprise-active.guard';
+import { SuggererCategorieDto } from './dto/suggerer-categorie.dto';
 
 @Controller('depenses')
 @UseGuards(AuthGuard('jwt'), EntrepriseActiveGuard)
@@ -99,5 +100,17 @@ export class DepenseController {
     @CurrentEntreprise() entrepriseId: number,
   ) {
     return this.depenseService.remove(id, entrepriseId);
+  }
+
+  @Post('suggerer-categorie')
+  suggererCategorie(
+    @Body() dto: SuggererCategorieDto,
+    @CurrentEntreprise() entrepriseId: number,
+  ) {
+    return this.depenseService.suggererCategorie(
+      dto.fournisseur_id,
+      entrepriseId,
+      dto.description,
+    );
   }
 }
