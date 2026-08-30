@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CalculService } from '../common/services/calcul.service';
 import { NumerotationService } from '../common/services/numerotation.service';
 import { TypeDocument } from '../common/enums/type-document.enum';
+import { ProduitServiceService } from '../produit-service/produit-service.service';
 
 import { CreateFactureDto } from './dto/create-facture.dto';
 import { CreateFactureLigneDto } from './dto/create-facture-ligne.dto';
@@ -22,7 +23,7 @@ import {
 } from './facture-statut.machine';
 
 import { StatutFacture, Prisma } from 'generated/prisma/client';
-import { TypeLigne } from 'generated/prisma/enums';
+import { TypeLigne, TypeProduitService } from 'generated/prisma/enums';
 import { Decimal } from '@prisma/client/runtime/library';
 
 const DELAI_PAIEMENT_DEFAUT_JOURS = 30;
@@ -42,6 +43,7 @@ export class FactureService {
     private readonly prisma: PrismaService,
     private readonly calculService: CalculService,
     private readonly numerotationService: NumerotationService,
+    private readonly produitServiceService: ProduitServiceService,
   ) {}
 
   /**
@@ -117,6 +119,58 @@ export class FactureService {
             produit.type === 'SERVICE' ? TypeLigne.SERVICE : TypeLigne.PRODUIT,
         };
       }),
+    );
+  }
+
+  /**
+   * Résout un produit/service par nom pour cette entreprise (réutilise la
+   * recherche floue existante de ProduitServiceService), ou le crée dans le
+   * catalogue s'il n'existe pas encore.
+   *
+   * Le chatbot ne fournit jamais de produit_id : seulement une description
+   * en texte libre donnée par l'utilisateur. Même logique que la résolution
+   * du client par nom/matricule_fiscal dans creerViaChatbot().
+   *
+   * NOTE: en cas de plusieurs résultats, on prend le premier actif trouvé.
+   * Pas de désambiguïsation pour l'instant — à revoir si des collisions de
+   * noms posent problème en pratique.
+   */
+  private async resoudreOuCreerProduit(
+    entrepriseId: number,
+    nom: string,
+    typeLigne: TypeLigne,
+    prixDefaut: number,
+    tauxTvaId: number,
+  ) {
+    const nomNettoye = nom?.trim();
+    if (!nomNettoye) {
+      throw new BadRequestException(
+        'Description du produit/service manquante pour résoudre une ligne PRODUIT/SERVICE',
+      );
+    }
+
+    const resultats = await this.produitServiceService.searchProduitsServices(
+      nomNettoye,
+      entrepriseId,
+    );
+    const produitExistant = resultats.find((p) => p.actif);
+    if (produitExistant) {
+      return produitExistant;
+    }
+
+    // Aucun produit correspondant : on le crée à la volée dans le catalogue
+    return this.produitServiceService.createProduitService(
+      {
+        nom: nomNettoye,
+        prix_unitaire_ht: prixDefaut,
+        type:
+          typeLigne === TypeLigne.SERVICE
+            ? TypeProduitService.SERVICE
+            : TypeProduitService.PRODUIT,
+        taux_tva_id: tauxTvaId,
+        actif: true,
+      },
+      entrepriseId,
     );
   }
 
@@ -549,9 +603,10 @@ export class FactureService {
   /**
    * Point d'entrée dédié à l'agent IA : prend des paramètres simplifiés
    * (nom client, matricule fiscal, adresse, date, éléments en texte libre),
-   * résout/crée le client, construit un CreateFactureDto complet conforme
-   * à CreateFactureLigneDto, puis réutilise la logique existante `creer()`
-   * (numérotation, calcul des totaux via CalculService, etc. inclus).
+   * résout/crée le client, résout/crée chaque produit/service par nom,
+   * construit un CreateFactureDto complet conforme à CreateFactureLigneDto,
+   * puis réutilise la logique existante `creer()` (numérotation, calcul des
+   * totaux via CalculService, etc. inclus).
    */
   async creerViaChatbot(entrepriseId: number, dto: CreateFactureChatbotDto) {
     // 1. Récupérer l'entreprise + son pays (pour devise et pays_id par défaut)
@@ -626,14 +681,40 @@ export class FactureService {
       }
     }
 
-    // 6. Construire les lignes conformes à CreateFactureLigneDto
-    const lignes: CreateFactureLigneDto[] = dto.elements.map((e) => ({
-      type_ligne: e.type_ligne,
-      description: e.description,
-      quantite: e.quantite,
-      prix_unitaire_ht: e.prix_unitaire_ht,
-      taux_tva: Number(tauxTvaActif.taux),
-    }));
+    // 6. Construire les lignes conformes à CreateFactureLigneDto.
+    //    Pour PRODUIT/SERVICE, on résout (ou crée) le produit par nom : le
+    //    chatbot ne fournit jamais de produit_id, seulement une description
+    //    en texte libre donnée par l'utilisateur.
+    const lignes: CreateFactureLigneDto[] = await Promise.all(
+      dto.elements.map(async (e): Promise<CreateFactureLigneDto> => {
+        if (e.type_ligne === TypeLigne.REMISE) {
+          return {
+            type_ligne: e.type_ligne,
+            description: e.description,
+            quantite: e.quantite,
+            prix_unitaire_ht: e.prix_unitaire_ht,
+            taux_tva: Number(tauxTvaActif.taux),
+          };
+        }
+
+        const produit = await this.resoudreOuCreerProduit(
+          entrepriseId,
+          e.description,
+          e.type_ligne,
+          e.prix_unitaire_ht,
+          tauxTvaActif.id,
+        );
+
+        return {
+          type_ligne: e.type_ligne,
+          produit_id: produit.id,
+          description: e.description, // on garde la description du chatbot, pas produit.nom
+          quantite: e.quantite,
+          prix_unitaire_ht: e.prix_unitaire_ht, // prix négocié pour cette facture, pas forcément le prix catalogue
+          taux_tva: Number(produit.taux_tva.taux),
+        };
+      }),
+    );
 
     // 7. Construire le DTO complet attendu par creer()
     //    date_echeance = date_facture + DELAI_PAIEMENT_DEFAUT_JOURS (30 jours par défaut)
