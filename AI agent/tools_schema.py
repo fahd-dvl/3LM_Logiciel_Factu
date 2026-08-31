@@ -84,6 +84,54 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "creer_depense",
+            "description": (
+                "Crée une nouvelle dépense pour un fournisseur donné. Résout le "
+                "fournisseur par nom côté backend (même pattern que relancer_client "
+                "et mettre_a_jour_email_client) : transmets le nom du fournisseur "
+                "tel que fourni par l'utilisateur, ne le devine jamais. "
+                "La catégorie (categorie_nom) est elle aussi transmise par nom : si "
+                "elle correspond à une catégorie existante elle est réutilisée, sinon "
+                "elle est créée automatiquement côté backend. Si categorie_nom n'est "
+                "pas fourni, préfère appeler d'abord suggerer_categorie_depense pour "
+                "proposer une catégorie à l'utilisateur et obtenir sa confirmation "
+                "avant de créer la dépense. Action à impact réel : nécessite "
+                "confirmation avant exécution. Ne jamais annoncer qu'une dépense est "
+                "enregistrée sans avoir réellement appelé cet outil avec succès."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "fournisseur": {
+                        "type": "string",
+                        "description": "Nom du fournisseur (tel que donné par l'utilisateur)",
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "Description de la dépense (ex. 'papier et cartouches d'imprimante')",
+                    },
+                    "montant": {
+                        "type": "number",
+                        "description": "Montant de la dépense, donné explicitement par l'utilisateur",
+                    },
+                    "date": {
+                        "type": "string",
+                        "description": "Date de la dépense (format JJ/MM/AAAA). Si absente, le backend utilise la date du jour",
+                    },
+                    "categorie_nom": {
+                        "type": "string",
+                        "description": "Nom de la catégorie à utiliser ou créer, tel que confirmé par "
+                                        "l'utilisateur (ex. via suggerer_categorie_depense). Optionnel : "
+                                        "si absent, le backend tente de déduire une catégorie automatiquement.",
+                    },
+                },
+                "required": ["fournisseur", "description", "montant"],
+            },
+        },
+    },    
+    {
+        "type": "function",
+        "function": {
             "name": "relancer_client",
             "description": "Envoie une relance à un client pour un impayé. Action à impact réel : nécessite confirmation.",
             "parameters": {
@@ -199,4 +247,4 @@ TOOLS = [
 
 # Outils dont l'exécution a un impact réel et nécessite donc une confirmation
 # explicite de l'utilisateur avant d'être exécutés (voir main.py).
-OUTILS_A_CONFIRMER = {"creer_facture", "relancer_client", "mettre_a_jour_email_client", "rapprocher_paiement"}
+OUTILS_A_CONFIRMER = {"creer_facture", "relancer_client", "mettre_a_jour_email_client", "rapprocher_paiement","creer_depense"}

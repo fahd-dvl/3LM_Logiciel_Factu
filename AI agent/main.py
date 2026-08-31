@@ -47,6 +47,7 @@ from confirmation import construire_confirmation_request, ask_user_confirmation
 from outils.clients.auth_client import auth_client
 from outils.creer_facture import creer_facture
 from outils.suggerer_categorie_depense import suggerer_categorie_depense
+from outils.creer_depense import creer_depense
 from outils.relancer_client import relancer_client
 from outils.rapprocher_paiement import rapprocher_paiement
 from outils.resumer_finances import resumer_finances
@@ -66,6 +67,7 @@ from error_handling import (
 FONCTIONS_DISPONIBLES = {
     "creer_facture": creer_facture,
     "suggerer_categorie_depense": suggerer_categorie_depense,
+    "creer_depense": creer_depense,
     "relancer_client": relancer_client,
     "rapprocher_paiement": rapprocher_paiement,
     "resumer_finances": resumer_finances,
@@ -87,6 +89,7 @@ CHAMPS_CRITIQUES = {
     "relancer_client": ["client"],
     "rapprocher_paiement": ["montant"],
     "mettre_a_jour_email_client": ["client", "email"],
+    "creer_depense": ["fournisseur", "montant"],
 }
 
 

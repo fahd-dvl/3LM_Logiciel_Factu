@@ -9,6 +9,7 @@ import { CalculService } from '../common/services/calcul.service';
 import { FournisseurService } from '../fournisseur/fournisseur.service';
 import { CreateDepenseDto } from './dto/create-depense.dto';
 import { UpdateDepenseDto } from './dto/update-depense.dto';
+import { CreateDepenseFromAgentDto } from './dto/create-depense-from-agent.dto';
 
 export interface FiltresDepense {
   fournisseur_id?: number;
@@ -17,6 +18,13 @@ export interface FiltresDepense {
   date_debut?: string;
   date_fin?: string;
 }
+
+// Taux de TVA légal par défaut, appliqué uniquement par le chemin agent
+// (POST /depenses/creer-depuis-agent) quand le LLM ne le précise pas — ce
+// qu'il ne fait jamais, ce champ n'est pas exposé côté agent. Exprimé en
+// POURCENTAGE pour rester cohérent avec CreateDepenseDto.taux_tva (ex. 19,
+// pas 0.19) et avec calculService.calculerDepense().
+const TAUX_TVA_AGENT_DEFAUT = 19;
 
 @Injectable()
 export class DepenseService {
@@ -65,6 +73,79 @@ export class DepenseService {
       },
       include: { fournisseur: true, categorie: true },
     });
+  }
+
+  /**
+   * Endpoint dédié à l'agent IA (POST /depenses/creer-depuis-agent).
+   *
+   * Différences avec create() :
+   * - fournisseur résolu par NOM (réutilise resolveFournisseurByNom, déjà
+   *   utilisée par suggererCategorie ci-dessous et par les autres outils
+   *   de l'agent comme relancer_client / mettre_a_jour_email_client). Ne
+   *   crée PAS de fournisseur automatiquement.
+   * - categorie_nom résolue par nom si elle existe, sinon CRÉÉE à la volée
+   *   (findOrCreateCategorieParNom ci-dessous). Si absente, on retombe sur
+   *   suggererCategorie() (historique fournisseur + mots-clés). Si aucune
+   *   suggestion, la dépense est créée sans catégorie.
+   * - montant reçu = TTC. montant_ht recalculé via TAUX_TVA_AGENT_DEFAUT,
+   *   puis délégué à calculService.calculerDepense comme create().
+   *
+   * Délègue à create() pour la partie écriture, afin de ne jamais dupliquer
+   * la logique de validation/persistance déjà en place.
+   */
+  async creerDepuisAgent(dto: CreateDepenseFromAgentDto, entrepriseId: number) {
+    const fournisseur = await this.fournisseurService.resolveFournisseurByNom(
+      dto.fournisseur,
+      entrepriseId,
+    );
+ 
+    let categorie_id: number | undefined;
+    let categorie_nom_finale: string | null = null;
+    let categorie_creee = false;
+ 
+    if (dto.categorie_nom) {
+      const resultat = await this.findOrCreateCategorieParNom(
+        dto.categorie_nom,
+        entrepriseId,
+      );
+      categorie_id = resultat.categorie.id;
+      categorie_nom_finale = resultat.categorie.nom;
+      categorie_creee = resultat.creee;
+    } else {
+      const suggestion = await this.suggererCategorie(
+        dto.fournisseur,
+        entrepriseId,
+        dto.description,
+      );
+      if (suggestion.categorie_id) {
+        categorie_id = suggestion.categorie_id;
+        categorie_nom_finale = suggestion.categorie_nom;
+      }
+      // sinon categorie_id reste undefined : dépense créée sans catégorie
+    }
+ 
+    const taux_tva = TAUX_TVA_AGENT_DEFAUT;
+    const montant_ht =
+      Math.round((dto.montant / (1 + taux_tva / 100)) * 10000) / 10000;
+ 
+    const depense = await this.create(
+      {
+        fournisseur_id: fournisseur.id,
+        categorie_id,
+        description: dto.description,
+        date_depense: dto.date ?? new Date().toISOString().slice(0, 10),
+        montant_ht,
+        taux_tva,
+      } as CreateDepenseDto,
+      entrepriseId,
+    );
+ 
+    return {
+      ...depense,
+      categorie_nom: categorie_nom_finale,
+      categorie_creee,
+      montant_ttc_saisi: dto.montant,
+    };
   }
 
   async findOne(id: number, entrepriseId: number) {
@@ -314,4 +395,36 @@ export class DepenseService {
       ) ?? null
     );
   }
+
+
+  /**
+   * Résout une catégorie par nom (recherche exacte insensible à la casse) ;
+   * la crée si elle n'existe pas encore pour cette entreprise. Utilisée
+   * uniquement par le chemin agent (creerDepuisAgent) — le chemin "brut"
+   * (create/update) travaille toujours avec un categorie_id déjà connu.
+   */
+  private async findOrCreateCategorieParNom(
+    nom: string,
+    entrepriseId: number,
+  ): Promise<{ categorie: { id: number; nom: string }; creee: boolean }> {
+    const existante = await this.prisma.categorie.findFirst({
+      where: {
+        entreprise_id: entrepriseId,
+        nom: { equals: nom.trim(), mode: 'insensitive' },
+      },
+    });
+ 
+    if (existante) {
+      return { categorie: existante, creee: false };
+    }
+ 
+    const nouvelle = await this.prisma.categorie.create({
+      data: {
+        entreprise_id: entrepriseId,
+        nom: nom.trim(),
+      },
+    });
+ 
+    return { categorie: nouvelle, creee: true };
+  }  
 }

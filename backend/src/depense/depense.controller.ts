@@ -22,6 +22,7 @@ import { ChangeStatutDepenseDto } from './dto/change-statut-depense.dto';
 import { CurrentEntreprise } from '../auth/decorators/current-entreprise.decorator';
 import { EntrepriseActiveGuard } from '../auth/guards/entreprise-active.guard';
 import { SuggererCategorieDto } from './dto/suggerer-categorie.dto';
+import { CreateDepenseFromAgentDto } from './dto/create-depense-from-agent.dto';
 
 @Controller('depenses')
 @UseGuards(AuthGuard('jwt'), EntrepriseActiveGuard)
@@ -35,6 +36,19 @@ export class DepenseController {
     @CurrentEntreprise() entrepriseId: number,
   ) {
     return this.depenseService.create(dto, entrepriseId);
+  }
+
+  // Endpoint dédié à l'agent IA : accepte fournisseur/catégorie par NOM et
+  // un montant TTC, plutôt que des IDs déjà résolus et un montant_ht +
+  // taux_tva séparés (voir create() ci-dessus). Résolution/création faite
+  // côté DepenseService.creerDepuisAgent, qui délègue ensuite à create().
+  @Post('creer-depuis-agent')
+  @HttpCode(HttpStatus.CREATED)
+  creerDepuisAgent(
+    @Body() dto: CreateDepenseFromAgentDto,
+    @CurrentEntreprise() entrepriseId: number,
+  ) {
+    return this.depenseService.creerDepuisAgent(dto, entrepriseId);
   }
 
   @Get()
